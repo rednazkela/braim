@@ -287,11 +287,11 @@ enum Commands {
         #[arg(long, help = "Ignore edge direction (a path exists if the nodes are connected at all)")]
         undirected: bool,
     },
-    #[command(about = "Inspect a node by ID with full details and related nodes", long_about = "Node: Display detailed information about a specific node by ID.\n\nUsage:\n  braim node 42           # Show node 42's details\n  braim node 42 43 44     # Several nodes in one call (also: braim statement show 42, braim lookup 42)\n  braim node 42 --related # Show node 42 + all nodes it depends on/is depended by\n\nOutputs: ID, label, type, domains, sources, verification status, and dependency graph.\nUse node lookup to map names to IDs first: braim lookup \"concept name\"")]
+    #[command(about = "Inspect a node by ID with full details and related nodes", long_about = "Node: Display detailed information about a specific node by ID.\n\nUsage:\n  braim node 42           # Show node 42's details, Depends on, and Referenced by\n  braim node 42 43 44     # Several nodes in one call (also: braim statement show 42, braim lookup 42)\n  braim node 42 --related # Also print domains, verification, and sources for each related node\n\nOutputs: ID, label, type, domains, sources, verification status, Depends on, and Referenced by\n(a full reverse scan, always run — not gated behind --related).\nUse node lookup to map names to IDs first: braim lookup \"concept name\"")]
     Node {
         #[arg(required = true, num_args = 1.., help = "One or more node IDs")]
         ids: Vec<u32>,
-        #[arg(long, help = "Show nodes that depend on or are depended by this node")]
+        #[arg(long, help = "Print full specs (domains, verification, sources) for each related node, not just ID and label")]
         related: bool,
     },
     #[command(subcommand, about = "Manage versioning/checkpoints of the knowledge graph")]
@@ -2114,6 +2114,10 @@ fn run(cli: Cli, mut braim: Braim) -> Result<(), String> {
                             for (dep_id, weight) in &node.depends_on {
                                 if let Some(dep_node) = braim.get_node(*dep_id) {
                                     println!("    ID:{}  {}  (weight: {:.4})", dep_id, dep_node.label, weight);
+                                    if related {
+                                        println!("      domains: {:?}  verification: {}  sources: {:?}",
+                                            dep_node.domains, dep_node.verification_status.label(), dep_node.sources);
+                                    }
                                 }
                             }
                         }
@@ -2143,22 +2147,24 @@ fn run(cli: Cli, mut braim: Braim) -> Result<(), String> {
                             }
                         }
 
-                        if related {
-                            let (_, depended_by_nodes) = braim.get_related_nodes(id);
+                        let (_, depended_by_nodes) = braim.get_related_nodes(id);
 
-                            if !depended_by_nodes.is_empty() {
-                                println!("\n  Referenced by:");
-                                for (ref_id, ref_node) in depended_by_nodes {
-                                    println!("    ID:{}  {}  ({})", ref_id, ref_node.label, match ref_node.node_type {
-                                        NodeType::Atomic => "atomic",
-                                        NodeType::Compound => "compound",
-                                        NodeType::Statement => "statement",
-                                        NodeType::Claim => "claim",
-                                        NodeType::Fact => "fact",
-                                        NodeType::InvalidStatement => "invalid_statement",
-                                        NodeType::ContestedStatement => "contested_statement",
-                                        NodeType::Source => "source",
-                                    });
+                        if !depended_by_nodes.is_empty() {
+                            println!("\n  Referenced by:");
+                            for (ref_id, ref_node) in depended_by_nodes {
+                                println!("    ID:{}  {}  ({})", ref_id, ref_node.label, match ref_node.node_type {
+                                    NodeType::Atomic => "atomic",
+                                    NodeType::Compound => "compound",
+                                    NodeType::Statement => "statement",
+                                    NodeType::Claim => "claim",
+                                    NodeType::Fact => "fact",
+                                    NodeType::InvalidStatement => "invalid_statement",
+                                    NodeType::ContestedStatement => "contested_statement",
+                                    NodeType::Source => "source",
+                                });
+                                if related {
+                                    println!("      domains: {:?}  verification: {}  sources: {:?}",
+                                        ref_node.domains, ref_node.verification_status.label(), ref_node.sources);
                                 }
                             }
                         }
