@@ -149,6 +149,7 @@ mod tests {
 
     /// Hermetic fixture reproducing the measured duplicate shape: the same
     /// symbol at a relative path and at a stale absolute twin.
+    #[cfg(unix)]
     fn fixture() -> (std::path::PathBuf, std::path::PathBuf) {
         let base = std::env::temp_dir().join(format!("braim_anchor_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
@@ -183,6 +184,12 @@ mod tests {
         (root, stub)
     }
 
+    // The fixture below is a POSIX shell-script stub (`#!/bin/sh`), only
+    // made executable under `#[cfg(unix)]` (see `fixture()`). On Windows
+    // there's no PE header to exec, so `resolve_symbol_anchor` fails to
+    // even start the process — a fixture gap, not a `resolve_symbol_anchor`
+    // bug (it just runs whatever real `rctags` binary is on disk).
+    #[cfg(unix)]
     #[test]
     fn resolution_keeps_only_the_hit_whose_file_matches_exactly() {
         let (root, stub) = fixture();
