@@ -245,7 +245,9 @@ fn route_gate_is_dispatched_read_only_and_never_touches_the_write_lock() {
 
 #[test]
 fn route_gate_is_listed_in_is_read_only() {
-    let src = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/main.rs")).unwrap();
+    // src/main.rs carries no eol attribute, so a Windows checkout (core.autocrlf
+    // default) hands back CRLF; normalize before the literal "\n}\n" search below.
+    let src = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/main.rs")).unwrap().replace("\r\n", "\n");
     let start = src.find("fn is_read_only(").expect("is_read_only exists");
     let body = &src[start..];
     let end = body.find("\n}\n").expect("is_read_only closes");
@@ -256,6 +258,10 @@ fn route_gate_is_listed_in_is_read_only() {
 
 // ───────────────────────── D3 / D5: bypass and deny ─────────────────────────
 
+// install_stub()'s #!/bin/sh stub has no PE header and braim()'s PATH join
+// uses ':' (not Windows' ';'), so any test that actually invokes the stub
+// through a real braim subprocess is Unix-only until there's a Windows stub.
+#[cfg(unix)]
 #[test]
 fn a_bare_grep_under_an_indexed_root_is_denied_with_exit_zero_and_the_redirect() {
     let s = Scratch::new("deny");
@@ -284,6 +290,7 @@ fn a_bare_grep_under_an_indexed_root_is_denied_with_exit_zero_and_the_redirect()
     assert!(!src.contains("exit(2)"), "route_gate.rs must never exit 2");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_declared_bypass_is_allowed_and_logged_by_the_gate_at_the_root() {
     let s = Scratch::new("bypass");
@@ -352,6 +359,7 @@ fn a_declared_bypass_is_allowed_and_logged_by_the_gate_at_the_root() {
 
 // ───────────────────────── D4: health probe and fail-open ─────────────────────────
 
+#[cfg(unix)]
 #[test]
 fn the_gate_probes_rctags_from_the_indexed_root_and_fails_open_when_unhealthy() {
     let s = Scratch::new("health");
@@ -517,6 +525,7 @@ fn sub_threshold_bypasses_accumulate_across_turns() {
 
 // ─────────── D20: the Stop gate blocks a turn with unenriched reads ───────────
 
+#[cfg(unix)]
 #[test]
 fn the_stop_gate_blocks_on_unenriched_reads_and_names_the_enrich_commands() {
     let s = Scratch::new("enrich");
@@ -577,6 +586,7 @@ fn settings_of(path: &Path) -> serde_json::Value {
     serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
 }
 
+#[cfg(unix)]
 #[test]
 fn init_installs_the_route_gate_only_when_rctags_answers_healthy() {
     let s = Scratch::new("init");
@@ -622,6 +632,7 @@ fn init_installs_the_route_gate_only_when_rctags_answers_healthy() {
     assert_eq!(PathBuf::from(pointer.trim()), bin.join("rctags"));
 }
 
+#[cfg(unix)]
 #[test]
 fn the_recorded_pointer_resolves_rctags_when_path_cannot() {
     let s = Scratch::new("pointer");
@@ -685,6 +696,7 @@ fn stale_ids(audit_stdout: &str) -> Vec<u32> {
     ids
 }
 
+#[cfg(unix)]
 #[test]
 fn audit_lists_only_symbol_anchors_rctags_cannot_find_at_that_file() {
     let s = Scratch::new("audit");

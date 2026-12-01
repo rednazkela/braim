@@ -128,6 +128,9 @@ fn new_id(stdout: &str) -> u32 {
     stdout[idx + 3..].chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap()
 }
 
+// Same Unix-only stub shape as tests/route_enforcement.rs's install_stub:
+// a #!/bin/sh script with no PE header, invoked through a real subprocess.
+#[cfg(unix)]
 #[test]
 fn the_route_enforcement_loop_closes_end_to_end() {
     let s = Scratch::new("loop");
